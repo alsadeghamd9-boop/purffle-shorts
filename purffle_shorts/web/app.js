@@ -529,7 +529,7 @@ function welcome(i) {
 
 function drawForm() {
   const f = S.form, o = S.options;
-  const langs = Object.entries(o.languages);
+  const langs = Object.entries(o.languages).sort(([a], [b]) => a === "ar" ? -1 : b === "ar" ? 1 : 0);
   const provs = [["", "Default (.env)"], ...o.providers.map(p => [p.name, `${p.label}${p.ready ? "" : " — no key"}`])];
   const multi = MULTI.has(f.style);
   $("#form").innerHTML = `
