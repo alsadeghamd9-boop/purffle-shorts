@@ -382,6 +382,30 @@ class Visuals:
         log.info("Scene %d: %s image", idx + 1, source)
         return MediaItem(source, dest.name, "image", path=dest, width=s.width, height=s.height, query=prompt)
 
+    def _openverse(self, query: str, dest_dir: Path, idx: int) -> MediaItem | None:
+        dest = dest_dir / f"scene{idx:02d}_openverse.jpg"
+        try:
+            r = http().get("https://api.openverse.org/v1/images/",
+                           params={"q": query[:120], "page_size": 10}, timeout=30)
+            raise_for_status(r, "openverse")
+            results = r.json().get("results", [])
+            cands = [x for x in results if x.get("url") and (x.get("width") or 0) >= 500]
+            cands.sort(key=lambda x: (1 if (x.get("height") or 0) > (x.get("width") or 0) else 0,
+                                      x.get("width") or 0), reverse=True)
+            for c in cands[:4]:
+                try:
+                    download(c["url"], dest, timeout=45, max_bytes=30 << 20)
+                except Exception as e:
+                    log.warning("Openverse download failed: %s", redact(e))
+                    continue
+                log.info("Scene %d: openverse image", idx + 1)
+                return MediaItem("openverse", str(c.get("id") or ""), "image", path=dest,
+                                 width=int(c.get("width") or 0), height=int(c.get("height") or 0),
+                                 query=query, credit=c.get("creator") or "", url=c["url"])
+        except Exception as e:
+            log.warning("Openverse image for scene %d failed: %s", idx + 1, redact(e))
+        return None
+
     def for_scene(self, idx: int, query: str, image_prompt: str, topic: str, need: float, dest_dir: Path) -> MediaItem:
         queries = []
         for q in (query, simplify_query(query), simplify_query(topic), topic):
@@ -389,6 +413,11 @@ class Visuals:
             if q and q.lower() not in [x.lower() for x in queries]:
                 queries.append(q)
         for source in list(self.sources):
+            if source == "openverse":
+                item = self._openverse(image_prompt or query, dest_dir, idx)
+                if item:
+                    return item
+                continue
             if source in ("openai-images", "ai", "dalle", "gpt-image", "pollinations"):
                 item = self._ai(source, image_prompt or query, dest_dir, idx)
                 if item:
