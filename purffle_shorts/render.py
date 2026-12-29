@@ -40,9 +40,17 @@ def _grade(settings: Settings) -> str:
     return f",{g}" if g else ""
 
 
+def _threads() -> list[str]:
+    # Cap encoder threads for small containers (free hosts with 512 MB RAM).
+    raw = os.getenv("VIDEO_THREADS", "").strip()
+    if not raw.isdigit() or int(raw) < 1:
+        return []
+    return ["-threads", raw, "-x264-params", f"threads={raw}"]
+
+
 def _encode_args(settings: Settings, final: bool) -> list[str]:
     if not final:  # intermediates are decoded again at once: encode them as fast as possible, visually lossless
-        return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "15", "-pix_fmt", "yuv420p", *_threads()]
     enc = settings.video_encoder
     if enc == "auto":
         enc = "h264_videotoolbox" if sys.platform == "darwin" and ffmpeg.has_encoder("h264_videotoolbox") else "libx264"
@@ -53,7 +61,7 @@ def _encode_args(settings: Settings, final: bool) -> list[str]:
         return ["-c:v", enc, "-preset", "p5", "-rc", "vbr", "-cq", str(settings.crf), "-b:v", "0",
                 "-profile:v", "high", "-pix_fmt", "yuv420p"]
     return ["-c:v", "libx264", "-preset", settings.preset, "-crf", str(settings.crf), "-profile:v", "high",
-            "-pix_fmt", "yuv420p", "-g", str(settings.fps * 2)]
+            "-pix_fmt", "yuv420p", "-g", str(settings.fps * 2), *_threads()]
 
 
 def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Settings, work: Path) -> Path:
@@ -364,7 +372,9 @@ def compose(settings: Settings, segments: list[Path], lengths: list[float], voic
     f.append(f"[{last}]format=yuv420p[vout]")
 
     def args(encode: list[str]) -> list[str]:
-        return [*inputs, "-filter_complex", ";".join(f), "-map", "[vout]", "-map", f"{audio_i}:a",
+        ft = os.getenv("FILTER_THREADS", "").strip()
+        fopts = ["-filter_complex_threads", ft] if ft.isdigit() else []
+        return [*fopts, *inputs, "-filter_complex", ";".join(f), "-map", "[vout]", "-map", f"{audio_i}:a",
                 *encode, "-r", str(F), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
                 "-t", f"{total:.3f}", "-movflags", "+faststart", str(out.resolve())]
     encode = _encode_args(settings, final=True)
