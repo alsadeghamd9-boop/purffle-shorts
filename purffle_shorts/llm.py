@@ -211,7 +211,8 @@ class OpenAICompatible(Provider):
                 payload["reasoning_effort"] = "none"
         try:
             timeout = (10, 300) if local else 180
-            r = http().post(f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=timeout,
+            endpoint = self.base_url if self.base_url.rstrip("/").endswith("/openai") and "pollinations" in self.base_url else f"{self.base_url}/chat/completions"
+            r = http().post(endpoint, json=payload, headers=headers, timeout=timeout,
                             stream=local)
             raise_for_status(r, f"{self}")
         except PermanentError as e:
