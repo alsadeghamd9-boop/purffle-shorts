@@ -408,6 +408,8 @@ def render_video(settings: Settings, media: list[MediaItem], scene_durations: li
     if background is not None:
         top = replace(settings, resolution=split_sizes(settings)[0])
     workers = max(1, min(8, max(2, (os.cpu_count() or 4) // 3), len(media)))  # each ffmpeg is multithreaded
+    _cap = int(os.getenv("MAX_WORKERS", "0") or 0)
+    if _cap > 0: workers = min(workers, _cap)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         futs = [ex.submit(prepare_segment, m, L, i, top, work) for i, (m, L) in enumerate(zip(media, lengths))]
         bg_fut = None

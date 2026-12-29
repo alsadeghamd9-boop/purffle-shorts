@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import concurrent.futures
+import os
 import logging
 import random
 import re
@@ -418,6 +419,8 @@ class Visuals:
         the fraction of scenes that have their footage."""
         dest_dir.mkdir(parents=True, exist_ok=True)
         workers = 2 if any(s in ("openai-images", "ai", "pollinations") for s in self.sources) else 6
+    _cap = int(os.getenv("MAX_WORKERS", "0") or 0)
+    if _cap > 0: workers = min(workers, _cap)
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
             futs = [ex.submit(self.for_scene, i, q, p, topic, need, dest_dir) for i, (q, p, need) in enumerate(jobs)]
             for done, _ in enumerate(concurrent.futures.as_completed(futs), 1):

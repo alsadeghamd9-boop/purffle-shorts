@@ -462,6 +462,8 @@ def synthesize_lines(lines: list[tuple[str, str]], out_dir: Path, settings: Sett
         return synthesize(text, out_dir / f"line{i:02d}", cfg[speaker])
 
     workers = 4 if settings.tts_engine in ("edge", "openai", "elevenlabs") else 1
+    _cap = int(os.getenv("MAX_WORKERS", "0") or 0)
+    if _cap > 0: workers = min(workers, _cap)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         parts = list(ex.map(lambda a: one(*a), [(i, sp, t) for i, (sp, t) in enumerate(lines)]))
 

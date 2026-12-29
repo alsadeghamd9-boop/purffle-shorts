@@ -195,6 +195,8 @@ def _parallel(fn, jobs: list, progress=None) -> None:
     """Draw overlay states on several threads (Pillow releases the GIL while blurring and compressing).
     ``progress`` gets the fraction drawn (0..1), called from this thread only."""
     workers = max(1, min(8, (os.cpu_count() or 2), len(jobs)))
+    _cap = int(os.getenv("MAX_WORKERS", "0") or 0)
+    if _cap > 0: workers = min(workers, _cap)
     step = max(1, len(jobs) // 20)
 
     def tick(i: int) -> None:

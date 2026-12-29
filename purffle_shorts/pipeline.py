@@ -733,6 +733,8 @@ class Studio:
                         continue
                 n = s.batch_size if count is None else min(s.batch_size, count - produced)
                 workers = min(s.workers, n)
+                _cap = int(os.getenv("MAX_WORKERS", "0") or 0)
+                if _cap > 0: workers = min(workers, _cap)
                 with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
                     # Parallel videos each get their own Studio: progress, timing and cancel state are per video.
                     makers = [self] if workers == 1 else [Studio(s) for _ in range(n)]
