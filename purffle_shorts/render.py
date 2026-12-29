@@ -253,6 +253,17 @@ def compose(settings: Settings, segments: list[Path], lengths: list[float], voic
     segments are then the top part of the frame."""
     W, H, F = settings.width, settings.height, settings.fps
     T = settings.transition_seconds if settings.transition != "none" and len(segments) > 1 else 0.0
+    # With hard cuts, join the segments losslessly first. The final pass then has a single video input,
+    # which keeps ffmpeg's memory low on small free containers (512 MB or less).
+    if T <= 0 and background is None and len(segments) > 1:
+        lst = work / "join.txt"
+        lst.write_text("".join(f"file '{Path(seg).resolve().as_posix()}'\n" for seg in segments), encoding="utf-8")
+        joined = work / "joined.mp4"
+        ffmpeg.run(["-f", "concat", "-safe", "0", "-i", str(lst.resolve()), "-c", "copy", "-an", str(joined.resolve())],
+                   label="join segments", cwd=work)
+        segments = [joined]
+        lengths = [total]
+        joins = None
     # ffmpeg runs inside `work` (so the libass paths stay simple): every input must be absolute.
     inputs: list[str] = []
     for seg in segments:
