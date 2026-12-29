@@ -384,11 +384,29 @@ class Visuals:
 
     def _openverse(self, query: str, dest_dir: Path, idx: int) -> MediaItem | None:
         dest = dest_dir / f"scene{idx:02d}_openverse.jpg"
-        try:
-            r = http().get("https://api.openverse.org/v1/images/",
-                           params={"q": query[:120], "page_size": 10}, timeout=30)
-            raise_for_status(r, "openverse")
-            results = r.json().get("results", [])
+        base = re.sub(r"[^a-zA-Z0-9 ]+", " ", (query or "").lower()).split()
+        words = [w for w in base if w not in STOP_WORDS and len(w) > 1]
+        tries: list[str] = []
+        def add(q: str) -> None:
+            q = " ".join(q.split())
+            if q and q.lower() not in [x.lower() for x in tries]:
+                tries.append(q)
+        add(query)
+        for i in range(len(words)):
+            for j in range(len(words), i + 1, -1):
+                if 1 <= j - i <= 3:
+                    add(" ".join(words[i:j]))
+        for w in sorted(words, key=len, reverse=True):
+            add(w)
+        for q in tries:
+            try:
+                r = http().get("https://api.openverse.org/v1/images/",
+                               params={"q": q[:100], "page_size": 10}, timeout=30)
+                raise_for_status(r, "openverse")
+                results = r.json().get("results", [])
+            except Exception as e:
+                log.warning("Openverse search for %r failed: %s", q, redact(e))
+                continue
             cands = [x for x in results if x.get("url") and (x.get("width") or 0) >= 500]
             cands.sort(key=lambda x: (1 if (x.get("height") or 0) > (x.get("width") or 0) else 0,
                                       x.get("width") or 0), reverse=True)
@@ -398,12 +416,10 @@ class Visuals:
                 except Exception as e:
                     log.warning("Openverse download failed: %s", redact(e))
                     continue
-                log.info("Scene %d: openverse image", idx + 1)
+                log.info("Scene %d: openverse image (%r)", idx + 1, q)
                 return MediaItem("openverse", str(c.get("id") or ""), "image", path=dest,
                                  width=int(c.get("width") or 0), height=int(c.get("height") or 0),
                                  query=query, credit=c.get("creator") or "", url=c["url"])
-        except Exception as e:
-            log.warning("Openverse image for scene %d failed: %s", idx + 1, redact(e))
         return None
 
     def for_scene(self, idx: int, query: str, image_prompt: str, topic: str, need: float, dest_dir: Path) -> MediaItem:
