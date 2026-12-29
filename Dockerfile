@@ -19,8 +19,8 @@ COPY pyproject.toml README.md LICENSE ./
 COPY purffle_shorts ./purffle_shorts
 RUN pip install --no-cache-dir .
 
-EXPOSE 8765
+EXPOSE 10000
 
-WORKDIR /work
+WORKDIR /tmp/work
 ENTRYPOINT ["purffle-shorts"]
-CMD ["run"]
+CMD ["studio", "--host", "0.0.0.0", "--port", "10000", "--no-browser"]
