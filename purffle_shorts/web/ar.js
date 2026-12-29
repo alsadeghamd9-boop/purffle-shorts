@@ -590,10 +590,16 @@
   window.alert = msg => gAlert(loose(String(msg)));
 
   let queued = false;
+  const pendingRoots = [];
   function schedule(root) {
+    pendingRoots.push(root || document.body);
     if (queued) return;
     queued = true;
-    queueMicrotask(() => { queued = false; walk(root || document.body); });
+    queueMicrotask(() => {
+      queued = false;
+      const roots = pendingRoots.splice(0);
+      for (const r of roots) { try { walk(r); } catch (e) {} }
+    });
   }
   function start() {
     document.documentElement.lang = "ar";
