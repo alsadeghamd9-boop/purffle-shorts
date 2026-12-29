@@ -612,6 +612,7 @@
       }
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    setInterval(() => { try { walk(document.body); } catch (e) {} }, 700);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
